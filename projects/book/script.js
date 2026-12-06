@@ -60,6 +60,8 @@ let spreadItems = [];
 let currentSpreadItemIndex = 0;
 let isLightboxAnimating = false;
 let lastRenderedSpread = -1; // Optimalizace: pro vykreslování tlačítek
+let overlayLoadTimer = null;
+let overlayNextPreloadTimer = null;
 
 const SPREAD_TO_NAV_ID_MAP = {
     2: 'portfolio-s2', 3: 'portfolio-s3', 4: 'portfolio-s4', 5: 'portfolio-s5',
@@ -73,49 +75,45 @@ const SPREAD_TO_NAV_ID_MAP = {
 // =================================================================
 
 /**
- * Vytvoří video element s podporou pro Safari (HEVC .mov) i ostatní (.webm).
+ * Vytvoří video element s volitelným lazy-loadingem (src se nastaví až při zobrazení).
  */
-function createCrossBrowserVideo(src, showControls = false, autoplay = true) {
+function createCrossBrowserVideo(src, showControls = false, autoplay = true, lazy = false) {
     const video = document.createElement('video');
-    video.muted = true;             
-    video.playsInline = true;       
+    video.muted = true;
+    video.playsInline = true;
     video.disablePictureInPicture = true;
-    
+
     if (autoplay) {
         video.autoplay = true;
         video.loop = true;
     }
-    
+
     if (showControls) {
         video.controls = true;
-        video.muted = false; 
+        video.muted = false;
         video.autoplay = false;
     }
 
-    // === SAFARI DETEKCE & FALLBACK NA .MOV ===
-    // Safari (iOS i macOS) vyžaduje HEVC v .mov kontejneru pro průhlednost
-    const isSafari = /^((?!chrome|android).)*safari/i.test(navigator.userAgent);
-    
-    if (isSafari && src.endsWith('.webm')) {
-        video.src = src.replace('.webm', '.mov');
+    video.dataset.src = src;
+    if (lazy) {
+        video.preload = 'none';
     } else {
+        video.preload = 'auto';
         video.src = src;
     }
 
     return video;
 }
 
-function preloadLocalVideo(src) {
-    const srcParts = src.split('.');
-    const extension = srcParts[srcParts.length - 1].toLowerCase();
-    if (src.startsWith('http') || extension === 'vimeo') return;
-    fetch(src, { mode: 'no-cors', cache: 'force-cache' })
-        .then(response => { })
-        .catch(err => console.warn('Preload failed:', err));
+function getVideoThumbPath(mediaSrc) {
+    const cleanPath = mediaSrc.replace(/^media\//, '');
+    const dotIndex = cleanPath.lastIndexOf('.');
+    const baseName = dotIndex !== -1 ? cleanPath.substring(0, dotIndex) : cleanPath;
+    return `media/thumbnails/${baseName}.webp`;
 }
 
 function managePageLoading(currentSpread) {
-    const buffer = 5; 
+    const buffer = 3;
     const start = Math.max(0, Math.floor(currentSpread) - buffer);
     const end = Math.min(papers.length, Math.floor(currentSpread) + buffer);
 
@@ -148,9 +146,7 @@ function updateBook(spread) {
     if (currentIntSpread !== lastRenderedSpread) {
         renderButtons(currentIntSpread);
         managePageLoading(spread);
-        if (typeof loadMediaOverlaysForSpread === 'function') {
-            loadMediaOverlaysForSpread(currentIntSpread);
-        }
+        scheduleMediaOverlaysForSpread(currentIntSpread);
         lastRenderedSpread = currentIntSpread;
     }
 }
@@ -174,11 +170,6 @@ function renderButtons(spread) {
                     openLightbox(galleryIndex);
                 });
             }
-            if (data.mediaSrc) {
-                element.addEventListener('mouseenter', () => {
-                    preloadLocalVideo(data.mediaSrc);
-                }, { once: true });
-            }
         }
         Object.assign(element.style, data.styles);
         interactiveLayer.appendChild(element);
@@ -192,6 +183,7 @@ function renderButtons(spread) {
 function openLightbox(index) {
     const clickedItem = galleryItems[index];
     if (!clickedItem) return;
+    pauseAllOverlays();
     const targetSpread = clickedItem.spread;
     lightbox.classList.add('show');
     document.body.style.overflow = 'hidden';
@@ -210,7 +202,18 @@ function openLightbox(index) {
     }
 }
 
+function unloadLightboxVideos() {
+    lightboxStage.querySelectorAll('video').forEach(v => {
+        v.pause();
+        v.removeAttribute('src');
+        v.load();
+    });
+}
+
 function closeLightbox() {
+    unloadLightboxVideos();
+    const loader = document.getElementById('lightbox-loader');
+    if (loader) loader.classList.remove('active');
     lightbox.classList.remove('show');
     document.body.style.overflow = '';
     lightboxStage.innerHTML = '';
@@ -221,6 +224,7 @@ function closeLightbox() {
     lightbox.classList.remove('has-multiple-items');
     spreadItems = [];
     currentSpreadItemIndex = 0;
+    resumeCurrentOverlays();
 }
 
 function setCurrentSpreadItem(index) {
@@ -233,6 +237,7 @@ function setCurrentSpreadItem(index) {
 }
 
 function loadSpreadItems(spread, itemToSelect = null) {
+    unloadLightboxVideos();
     lightboxStage.innerHTML = '';
     lightboxReel.innerHTML = '';
     document.getElementById('lightbox-dots').innerHTML = '';
@@ -241,7 +246,10 @@ function loadSpreadItems(spread, itemToSelect = null) {
     spreadItems = [];
     currentSpreadItemIndex = 0;
     const itemsForSpread = galleryItems.filter(item => item.spread === spread);
+    const initialIndex = itemToSelect ? Math.max(0, itemsForSpread.indexOf(itemToSelect)) : 0;
+
     itemsForSpread.forEach((itemData, index) => {
+        const isInitial = index === initialIndex;
         const itemWrapper = document.createElement('div');
         itemWrapper.className = 'lightbox-item';
         let mediaElement = null;
@@ -280,30 +288,38 @@ function loadSpreadItems(spread, itemToSelect = null) {
                 mediaElement = document.createElement('iframe');
                 let vimeoSrc = `https://player.vimeo.com/video/${videoId}?autoplay=1&loop=1&autopause=0&muted=1`;
                 vimeoSrc += showControls ? '&controls=1' : '&controls=0';
-                if (itemData === itemToSelect || index === 0) mediaElement.src = vimeoSrc;
+                if (isInitial) mediaElement.src = vimeoSrc;
                 mediaElement.dataset.src = vimeoSrc;
                 Object.assign(mediaElement, { frameborder: '0', allow: 'autoplay; fullscreen; picture-in-picture', allowfullscreen: true });
             } else if (mediaType === 'localVideo') {
-                mediaElement = createCrossBrowserVideo(mediaSrcPath, showControls, !showControls);
+                // Lazy-load: src nastavujeme jen aktivnímu videu, ostatní čekají na přepnutí
+                mediaElement = createCrossBrowserVideo(mediaSrcPath, showControls, !showControls, !isInitial);
                 mediaElement.classList.add('lightbox-media');
                 mediaElement.dataset.src = mediaSrcPath;
-                
-                // Přidání indikátoru načítání
+
+                // Přidání indikátoru načítání (jen pokud jde o aktuálně aktivní položku)
                 mediaElement.addEventListener('waiting', () => {
-                    const loader = document.getElementById('lightbox-loader');
-                    if (loader) loader.classList.add('active');
+                    if (spreadItems[currentSpreadItemIndex]?.contains(mediaElement)) {
+                        const loader = document.getElementById('lightbox-loader');
+                        if (loader) loader.classList.add('active');
+                    }
                 });
                 mediaElement.addEventListener('playing', () => {
-                    const loader = document.getElementById('lightbox-loader');
-                    if (loader) loader.classList.remove('active');
+                    if (spreadItems[currentSpreadItemIndex]?.contains(mediaElement)) {
+                        const loader = document.getElementById('lightbox-loader');
+                        if (loader) loader.classList.remove('active');
+                    }
                 });
                 mediaElement.addEventListener('canplay', () => {
-                    const loader = document.getElementById('lightbox-loader');
-                    if (loader) loader.classList.remove('active');
+                    if (spreadItems[currentSpreadItemIndex]?.contains(mediaElement)) {
+                        const loader = document.getElementById('lightbox-loader');
+                        if (loader) loader.classList.remove('active');
+                    }
                 });
 
             } else if (mediaType === 'image') {
                 mediaElement = document.createElement('img');
+                if (!isInitial) mediaElement.loading = 'lazy';
                 mediaElement.src = mediaSrcPath;
                 mediaElement.className = 'lightbox-media';
             }
@@ -351,14 +367,21 @@ function loadSpreadItems(spread, itemToSelect = null) {
                 }
                 if (thumbMediaType === 'image') {
                     const img = document.createElement('img');
+                    img.loading = 'lazy';
                     img.src = mediaSrc;
                     img.alt = `Náhled ${index + 1}`;
                     thumb.appendChild(img);
                 } else if (thumbMediaType === 'localVideo') {
-                    const vid = document.createElement('video');
-                    vid.src = mediaSrc;
-                    Object.assign(vid, { muted: true, preload: "metadata", disablePictureInPicture: true, playsInline: true });
-                    thumb.appendChild(vid);
+                    // Místo druhého <video> elementu načteme lehký .webp náhled (pár KB)
+                    const img = document.createElement('img');
+                    img.loading = 'lazy';
+                    img.src = getVideoThumbPath(mediaSrc);
+                    img.alt = `Náhled videa ${index + 1}`;
+                    img.onerror = () => {
+                        thumb.innerHTML = '<span>VIDEO</span>';
+                        thumb.classList.add('is-placeholder');
+                    };
+                    thumb.appendChild(img);
                 } else if (thumbMediaType === 'vimeo') {
                     thumb.innerHTML = '<span>VIDEO</span>';
                     thumb.classList.add('is-placeholder');
@@ -392,18 +415,6 @@ function updateLightboxView() {
     if (spreadItems.length === 0) return;
     const prevIndex = (currentSpreadItemIndex - 1 + spreadItems.length) % spreadItems.length;
     const nextIndex = (currentSpreadItemIndex + 1) % spreadItems.length;
-    
-    // Ukažme loader hned při přepnutí (pokud se přepíná na video)
-    const loader = document.getElementById('lightbox-loader');
-    if (loader) {
-        const activeItem = spreadItems[currentSpreadItemIndex];
-        const activeVideo = activeItem.querySelector('video');
-        if (activeVideo && activeVideo.readyState < 3) {
-            loader.classList.add('active');
-        } else {
-            loader.classList.remove('active');
-        }
-    }
 
     spreadItems.forEach((item, index) => {
         item.classList.remove('active', 'prev', 'next');
@@ -411,7 +422,14 @@ function updateLightboxView() {
         const iframe = item.querySelector('iframe');
         if (index === currentSpreadItemIndex) {
             item.classList.add('active');
-            if (video) video.play().catch(e => console.log("Autoplay block"));
+            if (video) {
+                if (!video.getAttribute('src') && video.dataset.src) {
+                    video.preload = 'auto';
+                    video.src = video.dataset.src;
+                    video.load();
+                }
+                video.play().catch(e => console.log("Autoplay block"));
+            }
             if (iframe) {
                 const currentSrc = iframe.dataset.src;
                 if (currentSrc && iframe.src !== currentSrc) iframe.src = currentSrc;
@@ -425,10 +443,29 @@ function updateLightboxView() {
             if (video) video.pause();
             if (iframe) iframe.src = '';
         } else {
-            if (video) video.pause();
+            if (video) {
+                video.pause();
+                if (video.getAttribute('src')) {
+                    video.removeAttribute('src');
+                    video.load();
+                }
+            }
             if (iframe) iframe.src = '';
         }
     });
+
+    // Ukažme loader hned při přepnutí (pokud aktivní video ještě není připravené)
+    const loader = document.getElementById('lightbox-loader');
+    if (loader) {
+        const activeItem = spreadItems[currentSpreadItemIndex];
+        const activeVideo = activeItem.querySelector('video');
+        if (activeVideo && activeVideo.readyState < 3) {
+            loader.classList.add('active');
+        } else {
+            loader.classList.remove('active');
+        }
+    }
+
     const thumbnails = document.querySelectorAll('.reel-thumbnail');
     thumbnails.forEach((thumb, index) => {
         if (index === currentSpreadItemIndex) {
@@ -685,55 +722,120 @@ function setupLightboxControls() {
 
 function wrapPageImages() { document.querySelectorAll(".page-image").forEach(e => { const t = document.createElement("div"); t.className = "page-image-wrapper", e.parentNode.insertBefore(t, e), t.appendChild(e) }) }
 
-function loadMediaOverlaysForSpread(currentIntSpread) { 
-    // Pokud skript běží v jiném projektu (např. 1.txt, bez filtru), nenačítáme overlaye z 'book',
-    // protože by překryly stránky a způsobily zaseknutí preloaderu (hledání neexistujících videí).
+function pauseAllOverlays() {
+    if (overlayLoadTimer) { clearTimeout(overlayLoadTimer); overlayLoadTimer = null; }
+    if (overlayNextPreloadTimer) { clearTimeout(overlayNextPreloadTimer); overlayNextPreloadTimer = null; }
+    document.querySelectorAll('.media-overlay').forEach(vid => {
+        vid.pause();
+    });
+}
+
+function resumeCurrentOverlays() {
+    const currentIntSpread = Math.round(parseFloat(slider.value));
+    loadMediaOverlaysForSpread(currentIntSpread);
+}
+
+function ensureOverlayVideo(spreadIndex, side, src, shouldPlay) {
+    const targetSelector = side === 'right'
+        ? `#p${spreadIndex} .front .page-image-wrapper`
+        : `#p${spreadIndex - 1} .back .page-image-wrapper`;
+    const container = document.querySelector(targetSelector);
+    if (!container) return null;
+
+    let vid = container.querySelector('.media-overlay');
+    if (!vid) {
+        vid = createCrossBrowserVideo(src, false, shouldPlay, false);
+        vid.classList.add('media-overlay');
+        vid.dataset.spread = String(spreadIndex);
+        if (!shouldPlay) {
+            vid.autoplay = false;
+            vid.loop = true;
+        }
+        container.appendChild(vid);
+    } else if (shouldPlay) {
+        vid.play().catch(() => {});
+    }
+    return vid;
+}
+
+function scheduleMediaOverlaysForSpread(currentIntSpread) {
     if (!location.href.includes('/book/') && !location.href.includes('bookengine.html')) return;
 
-    // Load overlays for current and adjacent spreads
-    for (let i = currentIntSpread - 1; i <= currentIntSpread + 1; i++) {
-        const config = mediaOverlays[i];
-        if (!config) continue;
-
-        if (config.right) {
-            const targetSelector = `#p${i} .front .page-image-wrapper`;
-            const container = document.querySelector(targetSelector);
-            if (container && !container.querySelector('.media-overlay')) { 
-                const vid = createCrossBrowserVideo(config.right, false, true);
-                vid.classList.add("media-overlay");
-                container.appendChild(vid); 
+    // 1. Okamžitě pozastavíme overlaye mimo aktuální spread a uvolníme vzdálené (> 2 spready daleko)
+    document.querySelectorAll('.media-overlay').forEach(vid => {
+        const vidSpread = parseInt(vid.dataset.spread, 10);
+        if (vidSpread === currentIntSpread) {
+            if (!lightbox.classList.contains('show')) {
+                vid.play().catch(() => {});
             }
+        } else if (Math.abs(vidSpread - currentIntSpread) > 2) {
+            vid.pause();
+            vid.removeAttribute('src');
+            vid.load();
+            vid.remove();
+        } else {
+            vid.pause();
         }
+    });
 
-        if (config.left) {
-            const prevPaperIndex = i - 1;
-            const targetSelector = `#p${prevPaperIndex} .back .page-image-wrapper`;
-            const container = document.querySelector(targetSelector);
-            if (container && !container.querySelector('.media-overlay')) { 
-                const vid = createCrossBrowserVideo(config.left, false, true);
-                vid.classList.add("media-overlay");
-                container.appendChild(vid); 
-            }
+    // 2. Debounce načítání, aby rychlé přejíždění sliderem nespouštělo stahování všech stránek
+    if (overlayLoadTimer) clearTimeout(overlayLoadTimer);
+    if (overlayNextPreloadTimer) clearTimeout(overlayNextPreloadTimer);
+
+    overlayLoadTimer = setTimeout(() => {
+        if (!lightbox.classList.contains('show')) {
+            loadMediaOverlaysForSpread(currentIntSpread);
         }
-    } 
+    }, 150);
+}
+
+function loadMediaOverlaysForSpread(currentIntSpread) {
+    if (!location.href.includes('/book/') && !location.href.includes('bookengine.html')) return;
+    if (lightbox.classList.contains('show')) return;
+
+    // Prioritně načteme a spustíme jen aktuální spread
+    const currentConfig = mediaOverlays[currentIntSpread];
+    if (currentConfig) {
+        if (currentConfig.left) ensureOverlayVideo(currentIntSpread, 'left', currentConfig.left, true);
+        if (currentConfig.right) ensureOverlayVideo(currentIntSpread, 'right', currentConfig.right, true);
+    }
+
+    // Sousední následující spread přednačteme na pozadí až s lehkým zpožděním (pozastavený)
+    if (overlayNextPreloadTimer) clearTimeout(overlayNextPreloadTimer);
+    overlayNextPreloadTimer = setTimeout(() => {
+        if (lightbox.classList.contains('show')) return;
+        const nextSpread = currentIntSpread + 1;
+        const nextConfig = mediaOverlays[nextSpread];
+        if (nextConfig) {
+            if (nextConfig.left) ensureOverlayVideo(nextSpread, 'left', nextConfig.left, false);
+            if (nextConfig.right) ensureOverlayVideo(nextSpread, 'right', nextConfig.right, false);
+        }
+    }, 600);
 }
 
 // =================================================================
-//  VYLEPŠENÝ PRELOADER (ČEKÁ I NA VIDEA)
+//  RYCHLÝ PRELOADER (ČEKÁ JEN NA VIDITELNÉ ÚVODNÍ STRÁNKY)
 // =================================================================
 
-function startPreloader(onComplete) {
+function startPreloader(initialSpread, onComplete) {
     const loader = document.getElementById('site-loader');
     const progressBar = document.getElementById('progress-bar');
     const progressText = document.getElementById('progress-percentage');
-    
-    // Čekáme pouze na obrázky. Videa se načítají asynchronně na pozadí a lazy-loadují se, takže nespomalují první render
-    const images = Array.from(document.querySelectorAll('#book img'));
-    const allAssets = [...images];
-    
-    let totalAssets = allAssets.length;
+
+    // Načteme jen úvodní/cílový spread a nejbližší okolí — zbytek řeší lazy-loading v managePageLoading()
+    const priorityImages = [];
+    const instructionImg = document.querySelector('#instruction-page img');
+    if (instructionImg) priorityImages.push(instructionImg);
+
+    const startIdx = Math.max(0, initialSpread - 1);
+    const endIdx = Math.min(papers.length - 1, initialSpread + 2);
+    for (let i = startIdx; i <= endIdx; i++) {
+        papers[i].querySelectorAll('img').forEach(img => priorityImages.push(img));
+    }
+
+    const totalAssets = priorityImages.length;
     let loadedAssets = 0;
-    
+
     if (totalAssets === 0) {
         finishLoading();
         return;
@@ -742,12 +844,12 @@ function startPreloader(onComplete) {
     const safetyTimeout = setTimeout(() => {
         console.warn("Preloader timeout - vynucené spuštění");
         finishLoading();
-    }, 4000); // Sníženo z 8 na 4 sekundy
+    }, 3000);
 
     function updateProgress() {
         loadedAssets++;
         const percent = Math.round((loadedAssets / totalAssets) * 100);
-        
+
         if (progressBar) progressBar.style.width = percent + '%';
         if (progressText) progressText.innerText = percent + '%';
 
@@ -766,21 +868,19 @@ function startPreloader(onComplete) {
         setTimeout(() => {
             loader.classList.add('loaded');
             if (onComplete) onComplete();
-        }, 500);
+        }, 200);
     }
 
-    allAssets.forEach(asset => {
-        if (asset.tagName === 'IMG') {
-            if (asset.dataset.src) {
-                asset.src = asset.dataset.src;
-                asset.removeAttribute('data-src');
-            }
-            if (asset.complete && asset.naturalHeight !== 0) {
-                updateProgress();
-            } else {
-                asset.onload = updateProgress;
-                asset.onerror = updateProgress; 
-            }
+    priorityImages.forEach(asset => {
+        if (asset.dataset.src) {
+            asset.src = asset.dataset.src;
+            asset.removeAttribute('data-src');
+        }
+        if (asset.complete && asset.naturalHeight !== 0) {
+            updateProgress();
+        } else {
+            asset.onload = updateProgress;
+            asset.onerror = updateProgress;
         }
     });
 }
@@ -807,14 +907,11 @@ function main() {
 
     slider.min = 0;
     slider.max = state.maxSpread;
-    
+
     wrapPageImages();
-    // Videa se nyní inicializují lazy-loadingem během updateBook() 
-    
     setupEventListeners();
 
-    // 2. Pak spustíme preloader, který teď "uvidí" i ta nová videa
-    startPreloader(() => {
+    startPreloader(initialSpread, () => {
         if (initialSpread > 0) {
             animateTo(0, initialSpread, 0);
         } else {
