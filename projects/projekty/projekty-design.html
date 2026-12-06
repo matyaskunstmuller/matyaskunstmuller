@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Projekty – Design</title>
+    <link rel="stylesheet" href="../../main_style.css">
+    <link rel="stylesheet" href="projekty.css">
+</head>
+<body>
+    <div id="nav-placeholder"></div>
+
+    <main class="content-column">
+        <div class="projekty-text-wrapper">
+
+            <div class="category-header">
+                <a href="projekty.html" class="category-back-arrow" aria-label="Zpět na všechny projekty"></a>
+                <h1 class="category-heading">Design</h1>
+            </div>
+
+            <span class="year-label">2026</span>
+
+            <div class="masonry-container">
+                <div class="projekt-item">
+                    <a href="../povalec/povalec.html">
+                        <video src="../povalec/media/povalec_logo_bila.webm" class="banner" autoplay muted loop playsinline></video>
+                        <span class="projekt-title">Povaleč</span>
+                        Návrh nového vizuálního stylu a identity pro festival Povaleč 2026. Od nového loga až po aplikaci piktogramů a sazbu programu.
+                    </a>
+                </div>
+            </div>
+
+            <span class="year-label">2025</span>
+
+            <div class="masonry-container">
+                <div class="projekt-item">
+                    <a href="../bez filtru/bez.filtru.html">
+                        <img src="bez filtru_fotodokumentace knížky-10.webp" class="banner">
+                        <span class="projekt-title">Bez filtru</span>
+                        Autorský deník zachycující období prozkoumávání modifikací kompaktu. Fotografie jsou doplněné o autorské vstupy vložené přímo do obrazu, které popisují tvůrčí proces a vývoj celého projektu.
+                    </a>
+                </div>
+
+                <div class="projekt-item">
+                    <a href="../font/font.html">
+                        <video src="blokkada.webm" class="banner" autoplay muted loop playsinline></video>
+                        <span class="projekt-title">Blokkada</span>
+                        Autorský variable font, jehož cílem bylo prozkoumat technické a kreativní možnosti proměnlivého písma. Jeho design vychází z geometrického gridu 3×8 a je charakteristický motivem dvojitých spojů. Font disponuje dvěma proměnnými osami, které ovládají výšku a tloušťku tahu. Projekt se vyvinul od skic na papíře až po finální zpracování v programu FontLab, kde byly definovány mastry a logika interpolace.
+                    </a>
+                </div>
+
+                <div class="projekt-item">
+                    <a href="../book/bookengine.html?spread=7">
+                        <video src="typotrip.webm" class="banner" autoplay muted loop playsinline></video>
+                        <span class="projekt-title">Typotrip</span>
+                        Koncepční návrh vizuální identity pro třídní výstavu. Ve frustraci nepovedených návrhů jsem se rozhodl pro použití fotografií divokého prostoru ve kterém se vystavovalo, a pro zvýraznění jeho charakteru jsem fotky upravil do silně neonových barev. Série fotografií mě bavila ale samotné fotografie na plakát nestačili a tak jsem se rozhodl pro prosákávání fotografií do loopu v motion posteru pro ukázání celého prostoru.
+                    </a>
+                </div>
+
+                <div class="projekt-item">
+                    <a href="../book/bookengine.html?spread=2">
+                        <video src="s3b.webm" class="banner" autoplay muted loop playsinline></video>
+                        <span class="projekt-title">S3B</span>
+                        Triptych animovaných plakátů, který vizuálně interpretuje tři stavy studentského života: školní tlak, nemoc a volný čas. Každý stav je reprezentován symbolickým objektem a citátem doprovázenými simulací tiskové bitmapy a abstraktní deformací obrazu. Projekt byl záměrným experimentem s cílem naučit se základy motion designu, přičemž textura a bitmapa byly vytvořeny ve Photoshopu a animace a deformace v After Effects.
+                    </a>
+                </div>
+            </div>
+
+        </div>
+    </main>
+
+    <script src="../../nav.js"></script>
+    <script>
+        if (typeof createNav === 'function') {
+            createNav('../../', 'projekty-design');
+        }
+    </script>
+</body>
+</html>

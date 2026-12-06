@@ -664,6 +664,38 @@ body {
 }
 
 /* Projektové hlavičky & anotace */
+.project-back-arrow {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: fit-content;
+    padding: 6px 8px 6px 2px;
+    margin-bottom: 0.75rem;
+    text-decoration: none;
+    cursor: pointer;
+    flex-shrink: 0;
+}
+
+.project-back-arrow::before {
+    content: '';
+    display: block;
+    width: 8px;
+    height: 8px;
+    border-top: 2px solid #888;
+    border-left: 2px solid #888;
+    transform: rotate(-45deg);
+    transition: border-color 0.2s ease;
+}
+
+.project-back-arrow:hover::before {
+    border-color: #fff;
+}
+
+.demo-nav .project-back-arrow {
+    margin-bottom: 0;
+    margin-right: 0.5rem;
+}
+
 .project-intro {
     display: flex;
     flex-direction: column;

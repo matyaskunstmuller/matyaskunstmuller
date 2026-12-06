@@ -5,100 +5,19 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Projekty - Detail</title>
     <link rel="stylesheet" href="../../main_style.css">
-    
-    <style>
-        /* POJISTKA PÍSMA - Zabraňuje zmenšování navigace */
-        html { 
-            -webkit-text-size-adjust: 100%; 
-            text-size-adjust: 100%; 
-        }
-
-        body {
-            background-color: #000;
-            margin: 0;
-            /* Čistý sans-serif pro čitelnost dlouhých textů */
-            font-family: sans-serif;
-            overflow-x: hidden;
-            -webkit-font-smoothing: antialiased;
-        }
-
-        .projekty-text-wrapper {
-            padding: 3rem 3rem;
-            max-width: 1400px;
-            margin: 0;
-        }
-
-        .year-label {
-            color: #ccc;
-            font-size: 0.8rem;
-            margin: 60px 0 30px 0;
-            display: block;
-            font-weight: bold;
-            letter-spacing: 1px;
-        }
-
-        .year-label:first-of-type {
-            margin-top: 0;
-        }
-
-        /* MASONRY KONTEJNER - Vše v jednom, aby se nic neztrácelo */
-        .masonry-container {
-            column-count: 3;
-            column-gap: 35px;
-            width: 100%;
-        }
-
-        /* JEDNOTLIVÝ PROJEKT - Stabilní a zapečený */
-        .projekt-item {
-            display: inline-block; /* Zásadní: drží blok pohromadě */
-            width: 100%;
-            margin-bottom: 50px;
-            break-inside: avoid; /* Zamezí roztržení textu mezi sloupce */
-            line-height: 1.4;
-            color: #ccc;
-            font-size: 0.8rem;
-        }
-
-        .projekt-item a {
-            color: #fff;
-            text-decoration: none;
-            transition: opacity 0.2s;
-        }
-
-        .projekt-item a:hover { opacity: 0.8; }
-
-        .banner {
-            width: 100%;
-            height: auto;
-            display: block;
-            margin-bottom: 15px;
-            /* Pomáhá plynulosti touchpadu, aby se "nezadrhával" o videa */
-            pointer-events: none; 
-        }
-
-        .projekt-title {
-            font-weight: bold;
-            display: block;
-            color: #fff;
-            margin-bottom: 5px;
-        }
-
-        /* RESPONZIVITA - Automatické přeskládání bez mizení obsahu */
-        @media (max-width: 1200px) {
-            .masonry-container { column-count: 2; }
-        }
-
-        @media (max-width: 768px) {
-            .masonry-container { column-count: 1; }
-            .projekty-text-wrapper { padding: 5rem 1.5rem 2rem 1.5rem; }
-        }
-    </style>
+    <link rel="stylesheet" href="projekty.css">
 </head>
 <body>
     <div id="nav-placeholder"></div>
 
     <main class="content-column">
         <div class="projekty-text-wrapper">
+
+            <nav class="category-nav" aria-label="Kategorie projektů">
+                <a href="projekty-design.html" class="category-btn">Design</a>
+                <a href="projekty-umeni.html" class="category-btn">Umění</a>
+                <a href="projekty-ostatni.html" class="category-btn">Ostatní</a>
+            </nav>
 
             <span class="year-label">2026</span>
             

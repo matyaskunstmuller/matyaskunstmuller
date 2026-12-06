@@ -59,14 +59,9 @@ function createNav(relativePath = '', activePageID = '') {
             text: 'Portfolio 25',
             children: portfolioSubNav
         },
-        { id: 'projekty-prostreno', href: `${relativePath}projects/prostreno/prostreno.html`, text: 'Prostřeno' },
-        { id: 'projekty-pagoda', href: `${relativePath}projects/pagoda/pagoda.html`, text: 'Pagoda' },
-        { id: 'projekty-povalec', href: `${relativePath}projects/povalec/povalec.html`, text: 'Povaleč' },
-        { id: 'projekty-bertik', href: `${relativePath}projects/bertik/bertik.html`, text: 'Bertík' },
-        { id: 'projekty-bezfiltru', href: `${relativePath}projects/bez filtru/bez.filtru.html`, text: 'Bez filtru' },
-        { id: 'projekty-blokkada', href: `${relativePath}projects/font/font.html`, text: 'Blokkada' },
-        { id: 'projekty-1txt', href: `${relativePath}projects/1.txt/1.txt.html`, text: '1.TXT' },
-        { id: 'projekty-citysmog', href: `${relativePath}projects/city smog super swag/city smog super swag.html`, text: 'City Smog Super Swag' }
+        { id: 'projekty-design', href: `${relativePath}projects/projekty/projekty-design.html`, text: 'Design' },
+        { id: 'projekty-umeni', href: `${relativePath}projects/projekty/projekty-umeni.html`, text: 'Umění' },
+        { id: 'projekty-ostatni', href: `${relativePath}projects/projekty/projekty-ostatni.html`, text: 'Ostatní' }
     ];
 
     function buildSubNav(items) {

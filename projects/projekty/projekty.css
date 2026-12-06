@@ -1,0 +1,166 @@
+/* ============================================================ */
+/* PROJEKTY – SPOLEČNÉ STYLY (rozcestník + kategorie)           */
+/* ============================================================ */
+
+html {
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+}
+
+body {
+    background-color: #000;
+    margin: 0;
+    font-family: sans-serif;
+    overflow-x: hidden;
+    -webkit-font-smoothing: antialiased;
+}
+
+.projekty-text-wrapper {
+    padding: 3rem 3rem;
+    max-width: 1400px;
+    margin: 0;
+}
+
+/* Tři kategorie jako čistý text v jedné řádce oddělený tabem */
+.category-nav {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: 1.5rem;
+    margin-bottom: 3rem;
+    flex-wrap: wrap;
+}
+
+.category-btn {
+    color: #888;
+    text-decoration: none;
+    font-family: sans-serif;
+    font-size: 1rem;
+    font-weight: normal;
+    transition: color 0.2s ease;
+    white-space: nowrap;
+}
+
+.category-btn:hover {
+    color: #fff;
+}
+
+/* Hlavička filtrované kategorie se šipkou zpět (stejná jako v liště) */
+.category-header {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    margin: 0 0 2.5rem 0;
+}
+
+.category-back-arrow {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 6px 6px 6px 2px;
+    text-decoration: none;
+    cursor: pointer;
+}
+
+.category-back-arrow::before {
+    content: '';
+    display: block;
+    width: 8px;
+    height: 8px;
+    border-top: 2px solid #888;
+    border-left: 2px solid #888;
+    transform: rotate(-45deg);
+    transition: border-color 0.2s ease;
+}
+
+.category-back-arrow:hover::before {
+    border-color: #fff;
+}
+
+/* Nadpis filtrované kategorie (stejný font a velikost jako vše ostatní) */
+.category-heading {
+    color: #fff;
+    font-family: sans-serif;
+    font-size: 1rem;
+    font-weight: normal;
+    margin: 0;
+    display: block;
+}
+
+.year-label {
+    color: #ccc;
+    font-size: 0.8rem;
+    margin: 60px 0 30px 0;
+    display: block;
+    font-weight: bold;
+    letter-spacing: 1px;
+}
+
+.year-label:first-of-type {
+    margin-top: 0;
+}
+
+/* MASONRY KONTEJNER */
+.masonry-container {
+    column-count: 3;
+    column-gap: 35px;
+    width: 100%;
+}
+
+/* JEDNOTLIVÝ PROJEKT */
+.projekt-item {
+    display: inline-block;
+    width: 100%;
+    margin-bottom: 50px;
+    break-inside: avoid;
+    line-height: 1.4;
+    color: #ccc;
+    font-size: 0.8rem;
+}
+
+.projekt-item a {
+    color: #fff;
+    text-decoration: none;
+    transition: opacity 0.2s;
+}
+
+.projekt-item a:hover {
+    opacity: 0.8;
+}
+
+.banner {
+    width: 100%;
+    height: auto;
+    display: block;
+    margin-bottom: 15px;
+    pointer-events: none;
+}
+
+.projekt-title {
+    font-weight: bold;
+    display: block;
+    color: #fff;
+    margin-bottom: 5px;
+}
+
+/* RESPONZIVITA */
+@media (max-width: 1200px) {
+    .masonry-container {
+        column-count: 2;
+    }
+}
+
+@media (max-width: 768px) {
+    .masonry-container {
+        column-count: 1;
+    }
+
+    .projekty-text-wrapper {
+        padding: 5rem 1.5rem 2rem 1.5rem;
+    }
+
+    .category-nav {
+        gap: 1rem;
+        margin-bottom: 2.25rem;
+    }
+}
